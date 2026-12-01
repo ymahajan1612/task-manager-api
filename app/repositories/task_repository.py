@@ -26,8 +26,9 @@ class TaskRepository:
 
         stmt = (
             stmt
-            .limit(limit)
+            .order_by(Task.created_at.desc(), Task.id.desc())
             .offset(offset)
+            .limit(limit)
         )
 
         return self.db.execute(stmt).all()
