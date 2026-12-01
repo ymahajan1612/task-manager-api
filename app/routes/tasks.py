@@ -2,23 +2,23 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from app.schemas import TaskCreate, TaskResponse, TaskUpdate, TaskStatus, TaskWithUserResponse
 
 
-from sqlalchemy.orm import Session
-from app.database import get_db
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, get_task_service
 from app.database_models import Task, User  
 from uuid import UUID
-from app.services import task_service
+from app.services.task_service import TaskService
 from app.exceptions import TaskNotFoundError, TaskForbiddenError, InvalidTaskError
 from datetime import date
 router = APIRouter(tags=["tasks"])
+
+
 
 @router.post("/tasks", status_code=201, response_model=TaskResponse)
 def create_task(
     task: TaskCreate,
     current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    service: TaskService = Depends(get_task_service),
 ) -> Task:
-    return task_service.create_task(current_user.id, db, task)
+    return service.create_task(current_user.id, task)
     
 
 @router.get("/tasks", response_model=list[TaskWithUserResponse])
@@ -28,12 +28,11 @@ def list_tasks(
     due_after: date | None = None,
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user),
+    service: TaskService = Depends(get_task_service)
 ):
-    result = task_service.list_tasks(
+    result = service.list_tasks(
         user_id=current_user.id,
-        db=db,
         status=status,
         due_before=due_before,
         due_after=due_after,
@@ -55,9 +54,9 @@ def list_tasks(
 
 
 @router.get("/tasks/{task_id}", status_code=200, response_model=TaskResponse)
-def get_task(task_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Task:
+def get_task(task_id: UUID, current_user: User = Depends(get_current_user), service: TaskService = Depends(get_task_service)) -> Task:
     try:
-        return task_service.get_task_by_id(current_user.id, db, task_id)
+        return service.get_task_by_id(current_user.id, task_id)
     except TaskNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except TaskForbiddenError as e:
@@ -65,9 +64,9 @@ def get_task(task_id: UUID, current_user: User = Depends(get_current_user), db: 
 
 
 @router.delete("/tasks/{task_id}", status_code=204)
-def delete_task(task_id: UUID, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> None:
+def delete_task(task_id: UUID, current_user: User = Depends(get_current_user), service: TaskService = Depends(get_task_service)) -> None:
     try:
-        task_service.delete_task(current_user.id, db, task_id)
+        service.delete_task(current_user.id, task_id)
     except TaskNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))
     except TaskForbiddenError as e:
@@ -77,9 +76,9 @@ def delete_task(task_id: UUID, current_user: User = Depends(get_current_user), d
 
 
 @router.patch("/tasks/{task_id}", status_code=200, response_model=TaskResponse)
-def update_task(task_id: UUID, updated_task: TaskUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Task:
+def update_task(task_id: UUID, updated_task: TaskUpdate, current_user: User = Depends(get_current_user), service: TaskService = Depends(get_task_service)) -> Task:
     try:
-        updated_task = task_service.update_task(current_user.id, db, task_id, updated_task)
+        updated_task = service.update_task(current_user.id, task_id, updated_task)
         return updated_task
     except TaskNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))

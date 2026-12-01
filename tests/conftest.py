@@ -1,37 +1,46 @@
-import pytest
-from sqlalchemy import delete, create_engine
-from sqlalchemy.orm import sessionmaker
-from app.main import app
-from app.database import get_db
-from app.database_models import Task, User
-from app.security import hash_password
-from app.security import create_access_token
-
 import os
+from unittest.mock import Mock
 
+import pytest
+from dotenv import load_dotenv
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, delete
+from sqlalchemy.orm import sessionmaker
 
-TEST_DATABASE_URL = os.environ["TEST_DATABASE_URL"]
+from app.database_models import Task, User
+from app.repositories.task_repository import TaskRepository
+from app.services.task_service import TaskService
 
-test_engine = create_engine(TEST_DATABASE_URL)
-SessionLocalTest = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+load_dotenv()
 
-def get_test_db():
-    test_db = SessionLocalTest()
+@pytest.fixture(scope="session")
+def test_session_factory():
+    engine = create_engine(os.environ["TEST_DATABASE_URL"])
     try:
-        yield test_db
+        yield sessionmaker(autocommit=False, autoflush=False, bind=engine)
     finally:
-        test_db.close()
-
-app.dependency_overrides[get_db] = get_test_db
+        engine.dispose()
 
 @pytest.fixture
-def db_session():
-    db = SessionLocalTest()
-    try:
+def db_session(test_session_factory, reset_database):
+    with test_session_factory() as db:
         yield db
-    finally:
-        db.close()
+
+@pytest.fixture
+def task_repository(db_session):
+    return TaskRepository(db_session)
+
+@pytest.fixture
+def mock_task_repository():
+    return Mock(spec=TaskRepository)
+
+@pytest.fixture
+def task_service(task_repository):
+    return TaskService(task_repository)
+
+@pytest.fixture
+def task_service_with_mock_repo(mock_task_repository):
+    return TaskService(mock_task_repository)
 
 @pytest.fixture
 def sample_task():
@@ -41,16 +50,22 @@ def sample_task():
         "due_date": "2026-09-30",
     }
 
-@pytest.fixture()
-def client():
+@pytest.fixture
+def client(test_session_factory, reset_database, monkeypatch):
+    from app.database import get_db
+    from app.main import app
+
+    def get_test_db():
+        with test_session_factory() as test_db:
+            yield test_db
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, get_test_db)
     with TestClient(app) as test_client:
         yield test_client
 
-@pytest.fixture(autouse=True)
-def reset_database():
-    db = SessionLocalTest()
-
-    try:
+@pytest.fixture
+def reset_database(test_session_factory):
+    with test_session_factory() as db:
         db.execute(delete(Task))
         db.execute(delete(User))
         db.commit()
@@ -60,25 +75,27 @@ def reset_database():
         db.execute(delete(Task))
         db.execute(delete(User))
         db.commit()
-    finally:
-        db.close()
 
 
-@pytest.fixture()
-def test_user():
-    db = SessionLocalTest()
-    password = "testpassword"
-    hashed_password = hash_password(password)
-    user = User(email="testuser@gmail.com" , hashed_password=hashed_password)
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-    db.close()
-    return user
+@pytest.fixture
+def test_user(test_session_factory, reset_database):
+    from app.security import hash_password
+
+    with test_session_factory() as db:
+        user = User(
+            email="testuser@gmail.com",
+            hashed_password=hash_password("testpassword"),
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return user
 
 
 @pytest.fixture
 def auth_headers(test_user):
+    from app.security import create_access_token
+
     user_id = str(test_user.id)
     token = create_access_token(
         user_id=user_id
@@ -88,10 +105,10 @@ def auth_headers(test_user):
 
 
 @pytest.fixture
-def second_user():
-    db = SessionLocalTest()
+def second_user(test_session_factory, reset_database):
+    from app.security import hash_password
 
-    try:
+    with test_session_factory() as db:
         user = User(
             email="seconduser@example.com",
             hashed_password=hash_password("testpassword"),
@@ -100,8 +117,6 @@ def second_user():
         db.commit()
         db.refresh(user)
         return user
-    finally:
-        db.close()
 
 
 

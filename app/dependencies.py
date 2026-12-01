@@ -5,6 +5,9 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.database_models import User
 
+from app.services.task_service import TaskService
+
+from app.repositories.task_repository import TaskRepository
 bearer = HTTPBearer()
 
 def get_current_user(
@@ -23,3 +26,15 @@ def get_current_user(
         )
 
     return user
+
+def get_task_repository(
+    db: Session = Depends(get_db),
+) -> TaskRepository:
+    return TaskRepository(db)
+
+
+def get_task_service(
+    repository: TaskRepository = Depends(get_task_repository),
+) -> TaskService:
+    return TaskService(repository)
+
