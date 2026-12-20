@@ -7,8 +7,8 @@ from app.security import hash_password, verify_password, create_access_token
 from app.repositories.user_repository import UserRepository
 
 class AuthService:
-    def __init__(self, user_respository: UserRepository):
-        self.user_repository = user_respository
+    def __init__(self, user_repository: UserRepository):
+        self.user_repository = user_repository
 
     def register_user(
         self,

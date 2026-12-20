@@ -24,10 +24,10 @@ def register_user(
 @router.post("/login", status_code=200, response_model=TokenResponse)
 def login_user(
     login_request: LoginRequest,
-    repository: AuthService = Depends(get_auth_service)
+    service: AuthService = Depends(get_auth_service)
 ):
     try:
-        access_token = repository.login_user(login_request)
+        access_token = service.login_user(login_request)
         return TokenResponse(access_token=access_token)
     except InvalidCredentialsError:
         raise HTTPException(status_code=400, detail="Invalid email or password")
