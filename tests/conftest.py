@@ -11,7 +11,10 @@ from app.database_models import Task, User
 from app.repositories.task_repository import TaskRepository
 from app.services.task_service import TaskService
 
+from app.repositories.user_repository import UserRepository
 load_dotenv()
+from app.services.auth_service import AuthService
+
 
 @pytest.fixture(scope="session")
 def test_session_factory():
@@ -41,6 +44,23 @@ def task_service(task_repository):
 @pytest.fixture
 def task_service_with_mock_repo(mock_task_repository):
     return TaskService(mock_task_repository)
+
+
+@pytest.fixture
+def user_repository(db_session):
+    return UserRepository(db_session)
+
+@pytest.fixture
+def mock_user_repository():
+    return Mock(spec=UserRepository)
+
+@pytest.fixture
+def auth_service(user_repository):
+    return AuthService(user_repository)
+
+@pytest.fixture
+def auth_service_with_mock_repo(mock_user_repository):
+    return AuthService(mock_user_repository)
 
 @pytest.fixture
 def sample_task():
