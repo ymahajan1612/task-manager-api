@@ -39,6 +39,11 @@ flowchart TD
     Main -.-> Config["config.py"]
     Security -.-> Config
     Database -.-> Config
+    Routes -.-> Services
+    Routes -.-> Models
+    DI -.-> Models
+    Services -.-> Repos
+    Database -.-> Models
 ```
 
 | Component | Responsibility |
