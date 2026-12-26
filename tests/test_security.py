@@ -2,7 +2,8 @@ import pytest
 from uuid import uuid4, UUID
 import jwt
 
-from app.security import ALGORITHM, SECRET_KEY, create_access_token, verify_password, verify_token
+from app.security import ALGORITHM, create_access_token, verify_password, verify_token
+from app.config import settings
 from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 
@@ -12,7 +13,7 @@ def test_create_access(test_user):
     token = create_access_token(user_id=user_id)
     after = datetime.now(tz=timezone.utc)
 
-    payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+    payload = jwt.decode(token, settings.secret_key, algorithms=[ALGORITHM])
     expiry = datetime.fromtimestamp(payload["exp"], tz=timezone.utc)
 
     expected_expiry = before + timedelta(minutes=30)

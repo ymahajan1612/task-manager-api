@@ -1,11 +1,12 @@
 from fastapi import FastAPI
 from app.routes import tasks, auth
 import logging
+from app.config import settings
 
 app = FastAPI()
 
 logger = logging.getLogger("uvicorn")
-logger.setLevel(logging.INFO)
+logger.setLevel(settings.log_level)
 
 
 @app.get("/")

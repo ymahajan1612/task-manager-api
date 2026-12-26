@@ -1,15 +1,35 @@
-import os
-from dotenv import load_dotenv
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field, field_validator
+from typing import Literal
 
-load_dotenv()
+class Settings(BaseSettings):
+    secret_key: str = Field(min_length=32)
+    database_url: str = Field(min_length=1)
+    access_token_expire_minutes: int = Field(gt=0, default=30)
+    log_level: Literal["DEBUG", "WARNING", "INFO", "ERROR", "CRITICAL"] = "INFO"
 
-DATABASE_URL = os.environ["DATABASE_URL"]
+    @field_validator("database_url")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        if value.startswith("postgresql://"):
+            value = value.replace(
+                "postgresql://",
+                "postgresql+psycopg://",
+                1
+            )
+        elif value.startswith("postgres://"):
+            value = value.replace(
+                "postgres://",
+                "postgresql+psycopg://",
+                1
+            )
+        return value
 
-if DATABASE_URL.startswith("postgresql://"):
-    DATABASE_URL = DATABASE_URL.replace(
-        "postgresql://",
-        "postgresql+psycopg://",
-        1
+
+    model_config = SettingsConfigDict(
+    env_file=".env",
+    extra="ignore"
     )
+    print(model_config)
 
-    
+settings = Settings()

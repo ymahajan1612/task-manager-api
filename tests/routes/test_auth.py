@@ -5,9 +5,10 @@ from datetime import datetime, timedelta, timezone
 
 from app.security import (
     create_access_token,
-    SECRET_KEY,
     ALGORITHM,
 )
+
+from app.config import settings
 
 def test_register_user_success(client):
     response = client.post(
@@ -62,7 +63,7 @@ def test_login_success(client, test_user):
 
     payload = jwt.decode(
         data["access_token"],
-        SECRET_KEY,
+        settings.secret_key,
         algorithms=[ALGORITHM],
     )
     assert payload["sub"] == str(test_user.id)
@@ -121,7 +122,7 @@ def test_expired_token(client, test_user):
 
     expired_token = jwt.encode(
         expired_payload,
-        SECRET_KEY,
+        settings.secret_key,
         algorithm=ALGORITHM,
     )
 
